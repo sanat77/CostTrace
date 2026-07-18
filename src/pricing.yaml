@@ -1,0 +1,49 @@
+# costtrace pricing table
+# ------------------------------------------------------------------------------
+# Rates are US dollars per 1,000,000 tokens. This file is versioned so that a
+# cost report can be reproduced against the exact rates that were in effect.
+#
+# NOTE: These numbers are illustrative defaults and change over time. Verify
+# against the provider's current pricing before trusting the absolute dollars.
+# When a trace envelope already carries a provider-reported cost, costtrace
+# trusts that and only uses this table to *decompose* it.
+
+version: "2024-06-01"
+
+# Optional prefix aliases: a model id starting with the key resolves to value.
+aliases:
+  "gpt-4o-2024": "gpt-4o"
+  "gpt-4o-mini-2024": "gpt-4o-mini"
+  "claude-3-5-sonnet": "claude-3-5-sonnet"
+  "claude-3-5-haiku": "claude-3-5-haiku"
+
+models:
+  gpt-4o:
+    input: 2.50
+    output: 10.00
+    cache_read: 1.25
+  gpt-4o-mini:
+    input: 0.15
+    output: 0.60
+    cache_read: 0.075
+  gpt-4-turbo:
+    input: 10.00
+    output: 30.00
+  gpt-3.5-turbo:
+    input: 0.50
+    output: 1.50
+  claude-3-5-sonnet:
+    input: 3.00
+    output: 15.00
+    cache_read: 0.30
+    cache_write: 3.75
+  claude-3-5-haiku:
+    input: 0.80
+    output: 4.00
+    cache_read: 0.08
+    cache_write: 1.00
+  claude-3-opus:
+    input: 15.00
+    output: 75.00
+    cache_read: 1.50
+    cache_write: 18.75
