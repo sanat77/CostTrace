@@ -31,6 +31,7 @@ from CostTrace.pricing import Pricer  # noqa: E402
 from CostTrace.schema import Usage  # noqa: E402
 
 CAPTURE_PATH = Path(__file__).parent / "out" / "costtrace_captures.json"
+PRICING_CACHE = Path(__file__).parent / "out" / "litellm_prices.json"
 API = "https://api.openai.com/v1"
 
 
@@ -105,7 +106,7 @@ def main() -> None:
     if not CAPTURE_PATH.exists():
         sys.exit(f"no capture file found at {CAPTURE_PATH} (run the chatbot first)")
     captures = load_captures(CAPTURE_PATH)   # SDK ingestion + validation
-    pricer = Pricer()
+    pricer = Pricer.default(cache_path=PRICING_CACHE)   # LiteLLM (cached) -> yaml fallback
 
     grand_cost = 0.0
     grand_in = grand_out = grand_cached = 0

@@ -23,6 +23,7 @@ from .capture_schema import (
 )
 from .fetch import fetch_captures
 from .ingest import IngestError, load_captures, parse_captures
+from .pricing import Pricer
 from .providers import FetchReport, ProviderAuthError, Rejection, supported_providers
 from .trace import CallTrace, ConversationTrace, Message, MessageKind
 
@@ -52,6 +53,8 @@ __all__ = [
     "CallTrace",
     "Message",
     "MessageKind",
+    # pricing
+    "Pricer",
     "__version__",
 ]
 
