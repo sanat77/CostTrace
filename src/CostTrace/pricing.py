@@ -94,13 +94,6 @@ class Pricer:
             model, usage.input_tokens or 0, usage.cache_read_tokens or 0
         ) + self.output_cost(model, usage.output_tokens or 0)
 
-    def cache_savings_rate(self, model: str) -> float:
-        """Dollars saved per token when a token is a cache hit vs. full price."""
-        rate = self.rate(model)
-        if rate is None:
-            return 0.0
-        return max(0.0, rate.input - rate.effective_cache_read) / self._PER
-
 
 def _opt_float(v) -> Optional[float]:
     return None if v is None else float(v)

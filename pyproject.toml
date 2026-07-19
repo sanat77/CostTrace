@@ -6,7 +6,6 @@ build-backend = "setuptools.build_meta"
 name = "costtrace"
 version = "0.1.0"
 description = "A deterministic cost-attribution profiler for LLM traces — an X-ray for where your token spend goes."
-readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 keywords = ["llm", "cost", "finops", "tokens", "profiler", "observability"]
@@ -15,16 +14,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Real provider tokenizers. Falls back to a heuristic estimator when absent.
-tokenizers = ["tiktoken>=0.5"]
 dev = ["pytest>=7.0"]
 
-[project.scripts]
-costtrace = "src.cli:main"
-
 [tool.setuptools.packages.find]
-where = ["."]
-include = ["src*"]
+where = ["src"]
+include = ["CostTrace*"]
 
 [tool.setuptools.package-data]
-src = ["pricing.yaml"]
+CostTrace = ["pricing.yaml"]

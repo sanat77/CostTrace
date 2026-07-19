@@ -9,32 +9,48 @@ We use OpenAIConversationsSession so the conversation is server-managed and gets
 a stable `conv_...` id. The app prints that id at startup so you can later pull
 the whole session with the Conversations API.
 
-Setup:
-    export OPENAI_API_KEY=sk-...
-
 Run:
-    .venv/bin/python examples/chatbot.py
+    python3 examples/chatbot.py
+
+On first run it auto-installs the openai-agents SDK if missing, and auto-loads
+your OPENAI_API_KEY from the environment or a nearby .env file. No manual setup.
 
 Commands inside the chat:
     /id     show the conversation id
     /dump   write the full session (all items) to examples/out/<conv_id>.json
     /new    start a fresh conversation
     /exit   quit
+
+After every turn the CostTrace SDK one-liner `capture(result, conversation_id)`
+persists {provider, conversation_id, response_ids} to
+examples/out/costtrace_captures.json (the canonical capture schema).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
-from openai.types.responses import ResponseTextDeltaEvent
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import _bootstrap  # noqa: E402
 
-from agents import Agent, OpenAIConversationsSession, Runner
+_bootstrap.setup()
+
+from openai.types.responses import ResponseTextDeltaEvent  # noqa: E402
+
+from agents import Agent, OpenAIConversationsSession, Runner  # noqa: E402
+
+from CostTrace import capture  # noqa: E402  (the SDK one-liner)
 
 OUT = Path(__file__).parent / "out"
 OUT.mkdir(exist_ok=True)
+
+# Where the CostTrace SDK writes captured {provider, conversation_id, response_ids}.
+CAPTURE_PATH = OUT / "costtrace_captures.json"
 
 
 def build_agent() -> Agent:
@@ -126,6 +142,9 @@ async def main() -> None:
         try:
             result = await stream_reply(agent, session, user_text)
             print_step_info(result)
+            # CostTrace SDK one-liner: persist provider + conversation id + response ids
+            cid = await conversation_id(session)
+            capture(result, cid, path=CAPTURE_PATH)
         except Exception as e:  # keep the REPL alive on transient errors
             print(f"[error] {e}", file=sys.stderr)
 
