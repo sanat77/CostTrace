@@ -6,16 +6,32 @@ build-backend = "setuptools.build_meta"
 name = "costtrace"
 version = "0.1.0"
 description = "A deterministic cost-attribution profiler for LLM traces — an X-ray for where your token spend goes."
+readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
+authors = [{ name = "Sanat Bhalla" }]
 keywords = ["llm", "cost", "finops", "tokens", "profiler", "observability"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: System :: Monitoring",
+]
 dependencies = [
     "PyYAML>=6.0",
     "tiktoken>=0.7",
 ]
 
+[project.urls]
+Homepage = "https://github.com/sanat77/CostTrace"
+Repository = "https://github.com/sanat77/CostTrace"
+Issues = "https://github.com/sanat77/CostTrace/issues"
+
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+dev = ["pytest>=7.0", "pyflakes>=3.0"]
 examples = ["openai-agents>=0.18"]
 
 [project.scripts]
