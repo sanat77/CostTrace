@@ -18,6 +18,9 @@ dependencies = [
 dev = ["pytest>=7.0"]
 examples = ["openai-agents>=0.18"]
 
+[project.scripts]
+costtrace = "CostTrace.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["CostTrace*"]
