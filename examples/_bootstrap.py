@@ -55,5 +55,10 @@ def load_api_key() -> None:
 
 
 def setup() -> None:
+    # keep example data under examples/.costtrace (a child of this folder),
+    # unless the user explicitly set COSTTRACE_HOME
+    os.environ.setdefault(
+        "COSTTRACE_HOME", str(Path(__file__).resolve().parent / ".costtrace")
+    )
     ensure_deps()
     load_api_key()

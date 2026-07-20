@@ -15,6 +15,7 @@ Filters compose; --date and --starting-date are mutually exclusive.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -100,6 +101,35 @@ def filter_metrics(
 # --------------------------------------------------------------------------
 # analyze command
 # --------------------------------------------------------------------------
+def _load_env_key() -> None:
+    """Ensure OPENAI_API_KEY is available: env var, else a .env in the project.
+
+    Looked-up locations (first hit wins): the process environment, a .env in the
+    project root (next to .costtrace/), then a .env in the current directory.
+    """
+    if os.environ.get("OPENAI_API_KEY"):
+        return
+    candidates = []
+    try:
+        candidates.append(costtrace_dir().parent / ".env")
+    except Exception:
+        pass
+    candidates.append(Path.cwd() / ".env")
+    for p in candidates:
+        if not p.exists():
+            continue
+        for line in p.read_text().splitlines():
+            s = line.strip()
+            if s.startswith("#") or "=" not in s:
+                continue
+            key, _, val = s.partition("=")
+            if key.strip() == "OPENAI_API_KEY":
+                val = val.strip().strip('"').strip("'")
+                if val:
+                    os.environ["OPENAI_API_KEY"] = val
+                    return
+
+
 def run_analyze(
     conversation_id: Optional[str] = None,
     on_date: Optional[date] = None,
@@ -112,6 +142,8 @@ def run_analyze(
     captures_path = captures_path or default_capture_path()
     metrics_path = metrics_path or default_metrics_path()
     pricing_cache = costtrace_dir() / "litellm_prices.json"
+
+    _load_env_key()
 
     # 1) load captures
     try:
@@ -127,6 +159,15 @@ def run_analyze(
     # 2) fetch only the captures that pass the filters, refresh the store
     selected = filter_captures(captures, conversation_id, on_date, starting_date, limit)
     if selected:
+        if not os.environ.get("OPENAI_API_KEY"):
+            print(
+                "error: OPENAI_API_KEY is not set.\n"
+                "  Set it with:  export OPENAI_API_KEY=sk-...\n"
+                "  or add a line  OPENAI_API_KEY=sk-...  to a .env file in your "
+                "project root.",
+                file=sys.stderr,
+            )
+            return 4
         try:
             report = fetch_captures(CaptureFile(records=selected))
         except Exception as e:
@@ -202,14 +243,42 @@ def _render(overall, by_model, findings, analysis_set, do_judge) -> None:
 # --------------------------------------------------------------------------
 # arg parsing
 # --------------------------------------------------------------------------
+_EPILOG = """\
+examples:
+  costtrace analyze                              analyze everything captured
+  costtrace analyze --limit 5                    the 5 most recent conversations
+  costtrace analyze --date 2026/07/20            only that day
+  costtrace analyze --starting-date 2026/07/01   from that day until today
+  costtrace analyze --conversationId conv_abc    a single conversation
+  costtrace analyze --no-judge                   skip the LLM explanation
+
+setup:
+  Set your OpenAI key one of two ways:
+    export OPENAI_API_KEY=sk-...
+    or put  OPENAI_API_KEY=sk-...  in a .env file in your project root.
+
+  Data is stored in a .costtrace/ folder at your project root (the nearest
+  parent with .git or pyproject.toml). Override with COSTTRACE_HOME=/path.
+"""
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="costtrace",
-        description="An X-ray for your LLM token spend.",
+        description="CostTrace — an X-ray for your LLM token spend.",
+        epilog=_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", metavar="<command>")
 
-    a = sub.add_parser("analyze", help="analyze captured conversations")
+    a = sub.add_parser(
+        "analyze",
+        help="analyze captured conversations",
+        description="Analyze captured conversations: where spend goes, what "
+                    "changed over time, and an LLM explanation.",
+        epilog=_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     a.add_argument("--limit", type=int, metavar="N",
                    help="analyze the N most recent conversations")
     a.add_argument("--conversation-id", "--conversationId", dest="conversation_id",
@@ -226,7 +295,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not args.command:
+        parser.print_help()
+        return 0
     if args.command == "analyze":
         return run_analyze(
             conversation_id=args.conversation_id,
