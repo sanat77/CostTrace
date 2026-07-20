@@ -21,9 +21,12 @@ examples = ["openai-agents>=0.18"]
 [project.scripts]
 costtrace = "CostTrace.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["CostTrace*"]
+[tool.setuptools]
+# The package files live in src/ but import as `CostTrace` (mapped here). The
+# built wheel therefore contains CostTrace/…, so `pip install` and
+# `import CostTrace` are unaffected by the on-disk src/ layout.
+package-dir = { "CostTrace" = "src" }
+packages = ["CostTrace", "CostTrace.analysis", "CostTrace.providers"]
 
 [tool.setuptools.package-data]
 CostTrace = ["pricing.yaml"]
