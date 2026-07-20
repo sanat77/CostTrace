@@ -52,7 +52,7 @@ def _merge_ids(record: CaptureRecord, new_ids: Iterable[str]) -> None:
 def capture(
     result_or_ids: Any,
     conversation_id: str,
-    provider: Union[str, Provider] = Provider.OPENAI_AGENTS,
+    provider: Union[str, Provider, None] = None,
     path: Optional[Union[str, Path]] = None,
     retention_days: int = RETENTION_DAYS,
 ) -> CaptureRecord:
@@ -65,8 +65,10 @@ def capture(
     Args:
         result_or_ids: a RunResult/RunResultStreaming, or a list of response ids.
         conversation_id: the server-managed conversation id (session id).
-        provider: backend tag used to route fetching later.
-        path: capture-file location (defaults to ~/.costtrace/captures.json).
+        provider: REQUIRED backend tag identifying where these ids come from, so
+            they can be re-fetched later. Must be one of the supported providers
+            (see ``Provider``). Currently: ``"openai_agents"``.
+        path: capture-file location (defaults to <project>/.costtrace/captures.json).
         retention_days: drop records older than this many days on write.
 
     Returns:
@@ -76,6 +78,12 @@ def capture(
         raise ValueError("conversation_id is required")
 
     # --- validate all inputs up front, before touching the file (fail fast) ---
+    if provider is None:
+        raise CaptureSchemaError(
+            "provider is required — pass one of the supported providers: "
+            f"{Provider.values()} (e.g. capture(result, conversation_id, "
+            f"provider='{Provider.OPENAI_AGENTS.value}'))"
+        )
     provider_value = Provider.coerce(provider)          # rejects unknown providers
     if not isinstance(conversation_id, str):
         raise ValueError("conversation_id must be a string")
