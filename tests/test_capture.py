@@ -18,11 +18,21 @@ from CostTrace.capture_schema import (  # noqa: E402
 
 def test_valid_capture_writes_file(tmp_path):
     p = tmp_path / "cap.json"
-    rec = capture(["resp_a", "resp_b"], "conv_1", path=p)
+    rec = capture(["resp_a", "resp_b"], "conv_1", provider="openai_agents", path=p)
     assert rec.provider == "openai_agents"
     assert rec.response_ids == ["resp_a", "resp_b"]
     assert rec.captured_at  # timestamp stamped
     assert CaptureFile.load(p).by_conversation()["conv_1"].response_ids == ["resp_a", "resp_b"]
+
+
+def test_missing_provider_rejected(tmp_path):
+    p = tmp_path / "cap.json"
+    with pytest.raises(CaptureSchemaError) as e:
+        capture(["resp_a"], "conv_1", path=p)          # no provider
+    msg = str(e.value)
+    assert "provider is required" in msg
+    assert "openai_agents" in msg                       # lists available providers
+    assert not p.exists()                               # nothing written
 
 
 def test_unknown_provider_rejected_before_io(tmp_path):
@@ -45,33 +55,31 @@ def test_non_string_provider_rejected(tmp_path):
 
 def test_bad_conversation_id_format_rejected(tmp_path):
     with pytest.raises(CaptureSchemaError) as e:
-        capture(["resp_a"], "bad_conv", path=tmp_path / "c.json")
+        capture(["resp_a"], "bad_conv", provider="openai_agents", path=tmp_path / "c.json")
     assert "conv_" in str(e.value)
 
 
 def test_bad_response_id_format_rejected(tmp_path):
     with pytest.raises(CaptureSchemaError) as e:
-        capture(["not_resp"], "conv_1", path=tmp_path / "c.json")
+        capture(["not_resp"], "conv_1", provider="openai_agents", path=tmp_path / "c.json")
     assert "resp_" in str(e.value)
 
 
 def test_empty_ids_rejected(tmp_path):
     with pytest.raises(ValueError):
-        capture([], "conv_1", path=tmp_path / "c.json")
+        capture([], "conv_1", provider="openai_agents", path=tmp_path / "c.json")
 
 
 def test_missing_conversation_id_rejected(tmp_path):
     with pytest.raises(ValueError):
-        capture(["resp_a"], "", path=tmp_path / "c.json")
+        capture(["resp_a"], "", provider="openai_agents", path=tmp_path / "c.json")
 
 
 def test_provider_conflict_rejected(tmp_path):
     p = tmp_path / "cap.json"
-    capture(["resp_a"], "conv_1", path=p)
+    capture(["resp_a"], "conv_1", provider="openai_agents", path=p)
     # a future provider that also uses conv_/resp_ shapes would still conflict on tag
     with pytest.raises(CaptureSchemaError):
-        # force a conflict by monkey-free means: re-tag same conv via a second provider
-        # (simulated by writing then re-capturing under a different valid provider once one exists)
         from CostTrace.capture_schema import Provider as P
         other = next((x for x in P if x.value != "openai_agents"), None)
         if other is None:
@@ -112,6 +120,6 @@ def test_capture_prunes_expired_on_write(tmp_path):
         CaptureRecord("openai_agents", "conv_old", ["resp_old"], captured_at=old),
     ]).dump(p)
     # a fresh capture should drop the expired one
-    capture(["resp_new"], "conv_new", path=p)
+    capture(["resp_new"], "conv_new", provider="openai_agents", path=p)
     convos = set(CaptureFile.load(p).by_conversation())
     assert convos == {"conv_new"}

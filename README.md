@@ -27,6 +27,7 @@ prices it, and tells you three things most dashboards can't:
 - [Install](#install)
 - [Quickstart](#quickstart)
 - [Core concepts](#core-concepts)
+- [Providers](#providers)
 - [CLI reference](#cli-reference)
 - [Programmatic API](#programmatic-api)
 - [How it works](#how-it-works)
@@ -103,17 +104,21 @@ from CostTrace import capture
 session = OpenAIConversationsSession()
 result = await Runner.run(agent, user_input, session=session)
 
-capture(result, conversation_id)   # -> ./.costtrace/captures.json
+capture(result, conversation_id, provider="openai_agents")   # -> ./.costtrace/captures.json
 ```
 
 `capture()` extracts the response ids from the run, validates them, de-dupes,
 timestamps them, and appends them under the conversation id. It's idempotent and
 prunes anything older than the retention window on every write.
 
+`provider` is **required** — it records which backend the ids came from so they
+can be re-fetched later. Passing an unknown/missing provider raises an error that
+lists the [available providers](#providers).
+
 You can also pass a plain list of ids instead of a `RunResult`:
 
 ```python
-capture(["resp_abc", "resp_def"], conversation_id)
+capture(["resp_abc", "resp_def"], conversation_id, provider="openai_agents")
 ```
 
 ### 2. Analyze — from the CLI
@@ -174,6 +179,35 @@ routine turns to gpt-5.4-nano and capping output length.
 | **bucket** | Cost aggregated by message kind — the "where the money goes" split. |
 | **session metric** | One durable, timestamped row per conversation (cost, buckets, cache rate, cost/turn, model, system-prompt fingerprint). |
 | **provider tag** | Routes fetching to the right backend. Currently only `openai_agents`. |
+
+## Providers
+
+`provider` is a **required** argument to `capture()` — it records which backend
+the response ids belong to, so CostTrace knows where to re-fetch usage from.
+
+| Provider tag | Backend | Status |
+|--------------|---------|--------|
+| `openai_agents` | OpenAI Agents SDK (Python) | ✅ Available |
+| _(more)_ | OpenAI Python SDK, Anthropic, Langfuse/Helicone exports, … | 🚧 Planned ([roadmap](#roadmap)) |
+
+Passing an unknown or missing provider fails fast with an error that lists the
+currently supported tags:
+
+```python
+>>> capture(result, conversation_id)                     # missing
+CaptureSchemaError: provider is required — pass one of the supported providers:
+['openai_agents'] (e.g. capture(result, conversation_id, provider='openai_agents'))
+
+>>> capture(result, conversation_id, provider="anthropic")   # unknown
+CaptureSchemaError: unknown provider 'anthropic'; supported providers: ['openai_agents']
+```
+
+The available tags are also exposed programmatically:
+
+```python
+from CostTrace import Provider
+Provider.values()        # ['openai_agents']
+```
 
 ## CLI reference
 
