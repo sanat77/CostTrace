@@ -28,8 +28,6 @@ from chatbot import conversation_id  # noqa: E402
 
 from CostTrace import capture  # noqa: E402  (the SDK one-liner)
 
-CAPTURE_PATH = Path(__file__).parent / "out" / "costtrace_captures.json"
-
 SYSTEM = (
     "You are a knowledgeable space-history tutor. For every question, give a "
     "thorough, multi-paragraph answer with concrete dates, names, mission "
@@ -68,7 +66,7 @@ async def main() -> None:
         async for _ in result.stream_events():
             pass
         # CostTrace SDK one-liner: persist provider + conv id + response ids
-        capture(result, conv_id, path=CAPTURE_PATH)
+        capture(result, conv_id)   # -> ./.costtrace/captures.json (no path needed)
 
         mr = result.raw_responses[-1]
         u = mr.usage

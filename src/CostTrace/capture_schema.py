@@ -27,11 +27,35 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List, Optional, Union
 
 CAPTURE_VERSION = "1"
+
+# Ids (conv/resp) can only be re-fetched from the provider within its retention
+# window; older ones 404. We therefore keep captures for this long, then prune —
+# nothing is lost that could still be fetched. (Relaxable later as a paid tier.)
+RETENTION_DAYS = 15
+
+
+def utc_now_iso() -> str:
+    """Current UTC time as an ISO-8601 string (timezone-aware)."""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _parse_ts(value: str) -> Optional[datetime]:
+    """Parse an ISO-8601 timestamp into an aware datetime, or None if unusable."""
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+    except (ValueError, TypeError):
+        return None
+    if dt.tzinfo is None:  # treat naive as UTC
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 class Provider(str, Enum):
@@ -113,6 +137,7 @@ class CaptureRecord:
     conversation_id: str
     response_ids: List[str] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
+    captured_at: str = ""   # ISO-8601 UTC; used for retention/pruning
 
     # -- validation --------------------------------------------------------
     def validate(self) -> None:
@@ -130,12 +155,15 @@ class CaptureRecord:
 
     # -- (de)serialization -------------------------------------------------
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        d: Dict[str, Any] = {
             "provider": self.provider,
             "conversation_id": self.conversation_id,
             "response_ids": list(self.response_ids),
             "metadata": dict(self.metadata),
         }
+        if self.captured_at:
+            d["captured_at"] = self.captured_at
+        return d
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "CaptureRecord":
@@ -146,6 +174,7 @@ class CaptureRecord:
             conversation_id=d.get("conversation_id", ""),
             response_ids=list(d.get("response_ids", []) or []),
             metadata=dict(d.get("metadata", {}) or {}),
+            captured_at=str(d.get("captured_at", "") or ""),
         )
         rec.validate()
         return rec
@@ -190,3 +219,26 @@ class CaptureFile:
     # -- convenience -------------------------------------------------------
     def by_conversation(self) -> Dict[str, CaptureRecord]:
         return {r.conversation_id: r for r in self.records}
+
+    def prune(
+        self,
+        retention_days: int = RETENTION_DAYS,
+        now: Optional[datetime] = None,
+    ) -> int:
+        """Drop records older than the retention window; return count removed.
+
+        Records with no (or unparseable) captured_at are kept — we never delete
+        data we can't confidently date.
+        """
+        now = now or datetime.now(timezone.utc)
+        cutoff = now - timedelta(days=retention_days)
+        kept: List[CaptureRecord] = []
+        removed = 0
+        for r in self.records:
+            ts = _parse_ts(r.captured_at)
+            if ts is not None and ts < cutoff:
+                removed += 1
+                continue
+            kept.append(r)
+        self.records = kept
+        return removed

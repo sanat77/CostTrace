@@ -29,8 +29,9 @@ _bootstrap.setup()
 from CostTrace import load_captures  # noqa: E402
 from CostTrace.pricing import Pricer  # noqa: E402
 from CostTrace.schema import Usage  # noqa: E402
+from CostTrace.paths import default_capture_path  # noqa: E402
 
-CAPTURE_PATH = Path(__file__).parent / "out" / "costtrace_captures.json"
+CAPTURE_PATH = default_capture_path()   # ./.costtrace/captures.json
 PRICING_CACHE = Path(__file__).parent / "out" / "litellm_prices.json"
 API = "https://api.openai.com/v1"
 

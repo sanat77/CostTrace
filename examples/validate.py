@@ -22,8 +22,9 @@ import _bootstrap  # noqa: E402
 _bootstrap.setup()
 
 from CostTrace import fetch_captures, load_captures  # noqa: E402
+from CostTrace.paths import default_capture_path  # noqa: E402
 
-CAPTURE_PATH = Path(__file__).parent / "out" / "costtrace_captures.json"
+CAPTURE_PATH = default_capture_path()   # ./.costtrace/captures.json
 
 
 def main() -> None:

@@ -16,17 +16,18 @@ id in the capture file, de-duplicated, using the canonical CaptureFile schema.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Iterable, List, Union
+from typing import Any, Iterable, List, Optional, Union
 
 from .capture_schema import (
     CaptureFile,
     CaptureRecord,
     CaptureSchemaError,
     Provider,
+    RETENTION_DAYS,
+    utc_now_iso,
     validate_id_formats,
 )
-
-DEFAULT_CAPTURE_PATH = Path("costtrace_captures.json")
+from .paths import default_capture_path
 
 
 def _extract_response_ids(result_or_ids: Any) -> List[str]:
@@ -52,17 +53,21 @@ def capture(
     result_or_ids: Any,
     conversation_id: str,
     provider: Union[str, Provider] = Provider.OPENAI_AGENTS,
-    path: Union[str, Path] = DEFAULT_CAPTURE_PATH,
+    path: Optional[Union[str, Path]] = None,
+    retention_days: int = RETENTION_DAYS,
 ) -> CaptureRecord:
     """Append this run's response ids under `conversation_id` in the capture file.
 
     Idempotent per id: re-capturing the same run will not create duplicates.
+    On each write, records older than `retention_days` are pruned (their ids can
+    no longer be re-fetched from the provider anyway).
 
     Args:
         result_or_ids: a RunResult/RunResultStreaming, or a list of response ids.
         conversation_id: the server-managed conversation id (session id).
         provider: backend tag used to route fetching later.
-        path: capture-file location.
+        path: capture-file location (defaults to ~/.costtrace/captures.json).
+        retention_days: drop records older than this many days on write.
 
     Returns:
         The (created or updated) CaptureRecord for this conversation.
@@ -82,7 +87,7 @@ def capture(
     validate_id_formats(provider_value, conversation_id, ids)  # provider-specific shapes
 
     # --- persist ---
-    p = Path(path)
+    p = Path(path) if path is not None else default_capture_path()
     cf = CaptureFile.load(p) if p.exists() else CaptureFile()
 
     index = cf.by_conversation()
@@ -98,6 +103,9 @@ def capture(
         )
 
     _merge_ids(record, ids)
+    record.captured_at = utc_now_iso()          # stamp latest activity
     record.validate()
+    cf.prune(retention_days)                     # self-clean: drop expired records
+    p.parent.mkdir(parents=True, exist_ok=True)
     cf.dump(p)
     return record

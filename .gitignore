@@ -12,6 +12,7 @@ venv/
 
 # Local runtime output (session dumps, captured ids, etc.)
 examples/out/
+.costtrace/
 
 # Env / secrets
 .env

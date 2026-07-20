@@ -49,9 +49,6 @@ from CostTrace import capture  # noqa: E402  (the SDK one-liner)
 OUT = Path(__file__).parent / "out"
 OUT.mkdir(exist_ok=True)
 
-# Where the CostTrace SDK writes captured {provider, conversation_id, response_ids}.
-CAPTURE_PATH = OUT / "costtrace_captures.json"
-
 
 def build_agent() -> Agent:
     return Agent(
@@ -144,7 +141,7 @@ async def main() -> None:
             print_step_info(result)
             # CostTrace SDK one-liner: persist provider + conversation id + response ids
             cid = await conversation_id(session)
-            capture(result, cid, path=CAPTURE_PATH)
+            capture(result, cid)   # -> ./.costtrace/captures.json (no path needed)
         except Exception as e:  # keep the REPL alive on transient errors
             print(f"[error] {e}", file=sys.stderr)
 
