@@ -11,10 +11,12 @@ license = { text = "MIT" }
 keywords = ["llm", "cost", "finops", "tokens", "profiler", "observability"]
 dependencies = [
     "PyYAML>=6.0",
+    "tiktoken>=0.7",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
+examples = ["openai-agents>=0.18"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

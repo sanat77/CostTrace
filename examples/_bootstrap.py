@@ -15,15 +15,19 @@ from pathlib import Path
 
 
 def ensure_deps() -> None:
-    """Install the OpenAI Agents SDK if it isn't importable yet."""
-    missing = (
+    """Install runtime deps used by the examples if they aren't importable yet."""
+    if (
         importlib.util.find_spec("agents") is None
         or importlib.util.find_spec("openai") is None
-    )
-    if missing:
+    ):
         print("[setup] installing openai-agents (first run only)...", flush=True)
         subprocess.check_call(
             [sys.executable, "-m", "pip", "install", "-q", "openai-agents"]
+        )
+    if importlib.util.find_spec("tiktoken") is None:
+        print("[setup] installing tiktoken (first run only)...", flush=True)
+        subprocess.check_call(
+            [sys.executable, "-m", "pip", "install", "-q", "tiktoken"]
         )
 
 

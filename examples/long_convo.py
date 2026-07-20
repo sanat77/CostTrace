@@ -6,7 +6,8 @@ Captures are written with the CostTrace SDK (src.capture.capture) into the
 canonical capture file, proving the end-to-end path: dev one-liner -> schema.
 
 Run:
-    python3 examples/long_convo.py
+    python3 examples/long_convo.py [model]
+    # e.g. python3 examples/long_convo.py gpt-5.4-nano
 """
 
 from __future__ import annotations
@@ -27,6 +28,9 @@ from agents import Agent, OpenAIConversationsSession, Runner  # noqa: E402
 from chatbot import conversation_id  # noqa: E402
 
 from CostTrace import capture  # noqa: E402  (the SDK one-liner)
+
+# Model is selectable so we can compare cost across models.
+MODEL = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("COSTTRACE_MODEL", "gpt-4o-mini")
 
 SYSTEM = (
     "You are a knowledgeable space-history tutor. For every question, give a "
@@ -52,9 +56,10 @@ QUESTIONS = [
 
 
 async def main() -> None:
-    agent = Agent(name="SpaceTutor", instructions=SYSTEM, model="gpt-4o-mini")
+    agent = Agent(name="SpaceTutor", instructions=SYSTEM, model=MODEL)
     session = OpenAIConversationsSession()
     conv_id = await conversation_id(session)
+    print(f"model: {MODEL}")
     print(f"conversation_id: {conv_id}\n")
 
     print(f"{'turn':>4} {'input':>7} {'cached':>7} {'output':>7} {'total':>7}   note")
